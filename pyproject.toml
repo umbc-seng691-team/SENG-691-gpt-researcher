@@ -173,6 +173,9 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+smart-context = [
+    "sentence-transformers>=3.4,<4",
+]
 test = [
     "pytest>=8.0,<9",
     "pytest-asyncio>=0.24",
