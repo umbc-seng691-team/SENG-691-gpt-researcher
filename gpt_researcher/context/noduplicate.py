@@ -1,4 +1,3 @@
-
 """This document was created by the SENG 691 GPT Researchers group as an intensive passage similarity tracker
 
 The noduplicater normalizes text amongst different passages retrieved from GPT Researcher.
@@ -14,13 +13,29 @@ Required dependencies that may need to be includes:
     -transformers==4.49.0
     -tokenizers==0.21.1
 """
+import logging
 import re
 from difflib import SequenceMatcher
 
-from sentence_transformers import SentenceTransformer
-from sklearn.metrics.pairwise import cosine_similarity
+logger = logging.getLogger(__name__)
 
-semantic_model = SentenceTransformer("all-MiniLM-L6-v2")
+_semantic_model = None
+_semantic_model_loaded = False
+
+
+def _get_semantic_model():
+    """Load semantic duplicate detection on demand if its optional dependencies exist."""
+    global _semantic_model, _semantic_model_loaded
+
+    if not _semantic_model_loaded:
+        _semantic_model_loaded = True
+        try:
+            from sentence_transformers import SentenceTransformer
+            _semantic_model = SentenceTransformer("all-MiniLM-L6-v2")
+        except Exception as exc:
+            logger.warning("Semantic duplicate detection unavailable: %s", exc)
+
+    return _semantic_model
 
 
 def normalize_text(text):
@@ -74,11 +89,12 @@ def containment_similarity(text1, text2):
 
 
 def semantic_similarity(embedding1, embedding2):
-    """Uses semantic search to find differences even instances of similar phrasing from unique text"""
-    score = cosine_similarity(
-        [embedding1],
-        [embedding2]
-    )[0][0]
+    """Use cosine similarity when scikit-learn is available."""
+    try:
+        from sklearn.metrics.pairwise import cosine_similarity
+        score = cosine_similarity([embedding1], [embedding2])[0][0]
+    except Exception:
+        score = sum(a * b for a, b in zip(embedding1, embedding2))
 
     return max(0.0, float(score))
 
@@ -116,24 +132,40 @@ def calculate_similarity(
 
 
 def remove_duplicate_passages(documents, threshold=0.55):
-    """Remove similar passages..."""
+    """Remove similar passages, with lexical fallback when semantic dependencies are unavailable."""
 
     if not documents:
         return []
 
-    texts = [doc.page_content for doc in documents]
+    model = _get_semantic_model()
 
-    # generate all embeddings in one batch.
-    embeddings = semantic_model.encode(
+    if model is None:
+        unique_documents = []
+        for document in documents:
+            def is_lexical_duplicate(existing):
+                sequence_score = sequence_similarity(document.page_content, existing.page_content)
+                jaccard_score = jaccard_similarity(document.page_content, existing.page_content)
+                containment_score = containment_similarity(document.page_content, existing.page_content)
+                lexical_score = (sequence_score + jaccard_score + containment_score) / 3
+                return lexical_score >= threshold
+
+            is_duplicate = any(
+                is_lexical_duplicate(existing)
+                for existing in unique_documents
+            )
+            if not is_duplicate:
+                unique_documents.append(document)
+        return unique_documents
+
+    texts = [doc.page_content for doc in documents]
+    embeddings = model.encode(
         texts,
         normalize_embeddings=True,
-        show_progress_bar=False
+        show_progress_bar=False,
     )
 
     unique_documents = []
     unique_embeddings = []
-
-    removed_count = 0
 
     for index, document in enumerate(documents):
 
@@ -166,8 +198,5 @@ def remove_duplicate_passages(documents, threshold=0.55):
         if not is_duplicate:
             unique_documents.append(document)
             unique_embeddings.append(current_embedding)
-        else:
-            removed_count += 1
-
 
     return unique_documents
