@@ -1,19 +1,12 @@
-"""This document was created by the SENG 691 GPT Researchers group as an intensive passage similarity tracker
+"""Remove overlapping passages after context relevance filtering.
 
-The noduplicater normalizes text amongst different passages retrieved from GPT Researcher.
-Utilizes difflibs imported SequenceMatcher to track similarities between passage sequences and tokens
-as well as the Sentence Transformer for semantic similarity. Jaccard similarity to track
-similarity and overlap between two or more passages. Containment similarity for overlap coefficient
-The remove_duplicate functions works as the main processor of passage similarity and 
-deletes passages deemed overly similar based on a specific threshold
-Required dependencies that may need to be includes:
-    -sentence-transformers==3.4.1
-    -scikit-learn
-    -torch==2.2.2
-    -transformers==4.49.0
-    -tokenizers==0.21.1
+The default path compares normalized text, token overlap, and containment.
+Semantic comparison is added when the optional sentence-transformers model is
+available. The lexical path keeps this feature usable in offline and minimal
+installations.
 """
 import logging
+import math
 import re
 from difflib import SequenceMatcher
 
@@ -39,8 +32,8 @@ def _get_semantic_model():
 
 
 def normalize_text(text):
-    """Normalize text before passages are compared"""
-    text = text.lower()
+    """Normalize text before passages are compared."""
+    text = str(text or "").lower()
     text = re.sub(r"[^a-z0-9\s]", " ", text)
     text = re.sub(r"\s+", " ", text)
 
@@ -89,14 +82,19 @@ def containment_similarity(text1, text2):
 
 
 def semantic_similarity(embedding1, embedding2):
-    """Use cosine similarity when scikit-learn is available."""
-    try:
-        from sklearn.metrics.pairwise import cosine_similarity
-        score = cosine_similarity([embedding1], [embedding2])[0][0]
-    except Exception:
-        score = sum(a * b for a, b in zip(embedding1, embedding2))
+    """Return cosine similarity for normalized embeddings."""
+    score = math.fsum(float(a) * float(b) for a, b in zip(embedding1, embedding2))
+    return min(1.0, max(0.0, score))
 
-    return max(0.0, float(score))
+
+def lexical_similarity(text1, text2):
+    """Combine sequence and token-overlap measurements."""
+    scores = (
+        sequence_similarity(text1, text2),
+        jaccard_similarity(text1, text2),
+        containment_similarity(text1, text2),
+    )
+    return sum(scores) / len(scores)
 
 
 def calculate_similarity(
@@ -137,27 +135,29 @@ def remove_duplicate_passages(documents, threshold=0.55):
     if not documents:
         return []
 
+    usable_documents = [
+        document
+        for document in documents
+        if normalize_text(getattr(document, "page_content", ""))
+    ]
+    if not usable_documents:
+        return []
+
     model = _get_semantic_model()
 
     if model is None:
         unique_documents = []
-        for document in documents:
-            def is_lexical_duplicate(existing):
-                sequence_score = sequence_similarity(document.page_content, existing.page_content)
-                jaccard_score = jaccard_similarity(document.page_content, existing.page_content)
-                containment_score = containment_similarity(document.page_content, existing.page_content)
-                lexical_score = (sequence_score + jaccard_score + containment_score) / 3
-                return lexical_score >= threshold
-
+        for document in usable_documents:
             is_duplicate = any(
-                is_lexical_duplicate(existing)
+                lexical_similarity(document.page_content, existing.page_content)
+                >= threshold
                 for existing in unique_documents
             )
             if not is_duplicate:
                 unique_documents.append(document)
         return unique_documents
 
-    texts = [doc.page_content for doc in documents]
+    texts = [document.page_content for document in usable_documents]
     embeddings = model.encode(
         texts,
         normalize_embeddings=True,
@@ -167,12 +167,9 @@ def remove_duplicate_passages(documents, threshold=0.55):
     unique_documents = []
     unique_embeddings = []
 
-    for index, document in enumerate(documents):
+    for index, document in enumerate(usable_documents):
 
         curr_text = document.page_content
-
-        if not curr_text or not curr_text.strip():
-            continue
 
         current_embedding = embeddings[index]
 
