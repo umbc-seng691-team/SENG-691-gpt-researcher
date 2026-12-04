@@ -18,6 +18,7 @@ import CopilotLayout from "@/components/layouts/CopilotLayout";
 import ResearchContent from "@/components/research/ResearchContent";
 import CopilotResearchContent from "@/components/research/CopilotResearchContent";
 import HumanFeedback from "@/components/HumanFeedback";
+import SubQuestionsReview, { SubQuestionReviewRequest } from "@/components/SubQuestionsReview";
 import ResearchSidebar from "@/components/ResearchSidebar";
 import { getAppropriateLayout } from "@/utils/getLayout";
 
@@ -45,6 +46,7 @@ export default function Home() {
       mcp_enabled: false,
       mcp_configs: [],
       mcp_strategy: "fast",
+      review_sub_questions: false,
     };
 
     // Try to load all settings from localStorage
@@ -68,6 +70,7 @@ export default function Home() {
   const [orderedData, setOrderedData] = useState<Data[]>([]);
   const [showHumanFeedback, setShowHumanFeedback] = useState(false);
   const [questionForHuman, setQuestionForHuman] = useState<true | false>(false);
+  const [subQuestionsReview, setSubQuestionsReview] = useState<SubQuestionReviewRequest | null>(null);
   const [allLogs, setAllLogs] = useState<any[]>([]);
   const [isStopped, setIsStopped] = useState(false);
   const mainContentRef = useRef<HTMLDivElement>(null);
@@ -105,23 +108,30 @@ export default function Home() {
     getChatMessages
   } = useResearchHistoryContext();
 
-  // Only initialize the WebSocket hook reference, don't connect automatically
-  const websocketRef = useRef(useWebSocket(
+  const { socket, initializeWebSocket } = useWebSocket(
     setOrderedData,
     setAnswer,
     setLoading,
     setShowHumanFeedback,
-    setQuestionForHuman
-  ));
-  
-  // Use the reference to access websocket functions
-  const { socket, initializeWebSocket } = websocketRef.current;
+    setQuestionForHuman,
+    setSubQuestionsReview
+  );
 
   const handleFeedbackSubmit = (feedback: string | null) => {
     if (socket) {
       socket.send(JSON.stringify({ type: 'human_feedback', content: feedback }));
     }
     setShowHumanFeedback(false);
+  };
+
+  const handleSubQuestionsSubmit = (questions: SubQuestionReviewRequest["questions"]) => {
+    if (socket && subQuestionsReview) {
+      socket.send(`sub_questions_response ${JSON.stringify({
+        request_id: subQuestionsReview.request_id,
+        questions,
+      })}`);
+    }
+    setSubQuestionsReview(null);
   };
 
   const handleChat = async (message: string) => {
@@ -334,6 +344,11 @@ export default function Home() {
 
     // For mobile, use a simplified approach without websockets
     if (isMobile) {
+      if (chatBoxSettings.review_sub_questions) {
+        initializeWebSocket(newQuestion, chatBoxSettings);
+        return;
+      }
+
       try {
         // Create a new unique ID for this research
         const newResearchId = `${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
@@ -458,6 +473,12 @@ export default function Home() {
     
     // Start with just the question
     setOrderedData([{ type: 'question', content: newQuestion } as QuestionData]);
+
+    // Use the interactive research stream when mobile users request question review.
+    if (chatBoxSettings.review_sub_questions) {
+      initializeWebSocket(newQuestion, chatBoxSettings);
+      return;
+    }
     
     try {
       // Generate unique ID for this research
@@ -886,6 +907,9 @@ export default function Home() {
 
   return (
     <>
+      {subQuestionsReview && (
+        <SubQuestionsReview request={subQuestionsReview} onSubmit={handleSubQuestionsSubmit} />
+      )}
       {isMobile ? (
         // Mobile view - simplified layout with focus on chat
         getAppropriateLayout({

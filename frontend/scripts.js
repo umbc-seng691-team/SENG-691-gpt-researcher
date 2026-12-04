@@ -820,6 +820,133 @@ const GPTResearcher = (() => {
     dispose_socket = listenToSockEvents() // Assign the new dispose function
   }
 
+  const showSubQuestionsReview = (request) => {
+    const stageNames = {
+      research_plan: 'Initial research questions',
+      search_queries: 'Search queries for this research level',
+      follow_up_questions: 'Follow-up questions for the next research level',
+      research_sub_questions: 'Research sub-questions for this branch',
+      expanded_search_queries: 'Expanded search queries for this branch',
+    };
+    const isStructured = request.questions.length > 0 && typeof request.questions[0] !== 'string';
+    let questions = request.questions.map((question) => (
+      typeof question === 'string'
+        ? question
+        : { query: question.query || '', researchGoal: question.researchGoal || '' }
+    ));
+
+    document.getElementById('subQuestionsReviewDialog')?.remove();
+
+    const overlay = document.createElement('div');
+    overlay.id = 'subQuestionsReviewDialog';
+    overlay.className = 'sub-question-review-overlay';
+
+    const dialog = document.createElement('section');
+    dialog.className = 'sub-question-review-dialog';
+    dialog.setAttribute('role', 'dialog');
+    dialog.setAttribute('aria-modal', 'true');
+    dialog.setAttribute('aria-labelledby', 'subQuestionReviewTitle');
+
+    const title = document.createElement('h2');
+    title.id = 'subQuestionReviewTitle';
+    title.textContent = 'Review generated questions';
+    const intro = document.createElement('p');
+    intro.className = 'sub-question-review-intro';
+    intro.textContent = 'Research is paused. Edit, add, or remove questions before continuing.';
+    const context = document.createElement('div');
+    context.className = 'sub-question-review-context';
+    const stage = document.createElement('strong');
+    stage.textContent = stageNames[request.stage] || 'Generated questions';
+    const parentQuery = document.createElement('p');
+    parentQuery.textContent = request.parent_query || '';
+    context.append(stage, parentQuery);
+
+    const list = document.createElement('div');
+    list.className = 'sub-question-review-list';
+    const actions = document.createElement('div');
+    actions.className = 'sub-question-review-actions';
+    const addButton = document.createElement('button');
+    addButton.type = 'button';
+    addButton.className = 'btn btn-secondary';
+    addButton.textContent = 'Add question';
+    const continueButton = document.createElement('button');
+    continueButton.type = 'button';
+    continueButton.className = 'btn btn-primary';
+    continueButton.textContent = 'Continue research';
+    actions.append(addButton, continueButton);
+    dialog.append(title, intro, context, list, actions);
+    overlay.appendChild(dialog);
+    document.body.appendChild(overlay);
+
+    const renderQuestions = () => {
+      list.replaceChildren();
+      questions.forEach((question, index) => {
+        const row = document.createElement('div');
+        row.className = 'sub-question-review-item';
+
+        const addField = (field, label, value, multiline, placeholder = '') => {
+          const input = document.createElement(multiline ? 'textarea' : 'input');
+          input.setAttribute('aria-label', label);
+          input.placeholder = placeholder;
+          input.value = value;
+          if (multiline) input.rows = 3;
+          input.addEventListener('input', () => {
+            if (isStructured) questions[index][field] = input.value;
+            else questions[index] = input.value;
+          });
+          row.appendChild(input);
+        };
+
+        if (isStructured) {
+          addField('query', `Search query ${index + 1}`, question.query, false, 'Search query');
+          addField('researchGoal', `Research goal ${index + 1}`, question.researchGoal, true, 'Research goal');
+        } else {
+          addField('question', `Question ${index + 1}`, question, true, 'Question');
+        }
+
+        const removeButton = document.createElement('button');
+        removeButton.type = 'button';
+        removeButton.className = 'sub-question-review-remove';
+        removeButton.textContent = 'Remove';
+        removeButton.addEventListener('click', () => {
+          questions.splice(index, 1);
+          renderQuestions();
+        });
+        row.appendChild(removeButton);
+        list.appendChild(row);
+      });
+    };
+
+    addButton.addEventListener('click', () => {
+      questions.push(isStructured ? { query: '', researchGoal: '' } : '');
+      renderQuestions();
+    });
+
+    continueButton.addEventListener('click', () => {
+      if (!socket || socket.readyState !== WebSocket.OPEN) {
+        showToast('Connection lost. Reconnect before continuing research.');
+        return;
+      }
+      const reviewedQuestions = questions
+        .map((question) => isStructured
+          ? { query: question.query.trim(), researchGoal: question.researchGoal.trim() }
+          : question.trim())
+        .filter((question) => isStructured
+          ? question.query && question.researchGoal
+          : question.length > 0);
+
+      socket.send(`sub_questions_response ${JSON.stringify({
+        request_id: request.request_id,
+        questions: reviewedQuestions,
+      })}`);
+      overlay.remove();
+      addAgentResponse({ output: '✅ Questions confirmed. Continuing research...' });
+    });
+
+    renderQuestions();
+    continueButton.focus();
+  }
+
   const listenToSockEvents = () => {
     const { protocol, host, pathname } = window.location
     const ws_uri = `${protocol === 'https:' ? 'wss:' : 'ws:'
@@ -872,6 +999,8 @@ const GPTResearcher = (() => {
           displaySubQuestions(data.metadata)
         }
         addAgentResponse(data)
+      } else if (data.type === 'sub_questions_review') {
+        showSubQuestionsReview(data);
       } else if (data.type === 'images') {
         console.log("Received images:", data);  // Debug log
         displaySelectedImages(data)
@@ -989,6 +1118,7 @@ const GPTResearcher = (() => {
         agent: agent,
         query_domains: query_domains,
         max_search_results: parseInt(document.getElementById('maxSearchResults').value, 10) || 5,
+        review_sub_questions: document.getElementById('reviewSubQuestions').checked,
       }
 
       // Add MCP configuration if enabled
@@ -1001,6 +1131,7 @@ const GPTResearcher = (() => {
       // Store the request data for potential reconnection
       lastRequestData = requestData;
 
+      console.info('Starting research with sub-question review:', requestData.review_sub_questions);
       socket.send(`start ${JSON.stringify(requestData)}`)
     }
 

@@ -80,6 +80,8 @@ class GPTResearcher:
         mcp_configs: list[dict] | None = None,
         mcp_max_iterations: int | None = None,
         mcp_strategy: str | None = None,
+        review_sub_questions: bool = False,
+        question_review_callback=None,
         **kwargs
     ):
         """
@@ -134,6 +136,9 @@ class GPTResearcher:
                 - "fast" (default): Run MCP once with original query for best performance
                 - "deep": Run MCP for all sub-queries for maximum thoroughness  
                 - "disabled": Skip MCP entirely, use only web retrievers
+            review_sub_questions (bool): Pause deep research for user review of generated questions.
+            question_review_callback: Optional async callback accepting (questions, stage, parent_query)
+                and returning the approved or edited question list.
         """
         self.kwargs = kwargs
         self.query = query
@@ -154,6 +159,8 @@ class GPTResearcher:
         self.vector_store = VectorStoreWrapper(vector_store) if vector_store else None
         self.vector_store_filter = vector_store_filter
         self.websocket = websocket
+        self.review_sub_questions = review_sub_questions
+        self.question_review_callback = question_review_callback
         self.agent = agent
         self.role = role
         self.parent_query = parent_query

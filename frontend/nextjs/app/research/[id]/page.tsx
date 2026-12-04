@@ -45,6 +45,7 @@ export default function ResearchPage({ params }: { params: { id: string } }) {
       mcp_enabled: false,
       mcp_configs: [],
       mcp_strategy: "fast",
+      review_sub_questions: false,
     };
 
     // Try to load all settings from localStorage

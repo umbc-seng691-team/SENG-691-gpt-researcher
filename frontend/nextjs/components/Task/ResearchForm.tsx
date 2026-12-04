@@ -147,6 +147,26 @@ export default function ResearchForm({
         </select>
       </div>
 
+      <div className="form-group settings mt-3">
+        <div className="settings mcp-header">
+          <label className="agent_question">
+            <input
+              type="checkbox"
+              className="settings review-questions"
+              checked={chatBoxSettings.review_sub_questions || false}
+              onChange={(event) => setChatBoxSettings((settings) => ({
+                ...settings,
+                review_sub_questions: event.target.checked,
+              }))}
+            />
+            Pause to review generated sub-questions
+          </label>
+        </div>
+        <small className="text-muted" style={{ color: 'rgba(255, 255, 255, 0.6)', fontSize: '0.85rem', display: 'block' }}>
+          Research will pause so you can edit or approve generated questions.
+        </small>
+      </div>
+
       
 
       {report_source === "local" || report_source === "hybrid" ? (

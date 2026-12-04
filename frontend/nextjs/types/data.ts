@@ -48,6 +48,7 @@ export interface ChatBoxSettings {
   mcp_enabled: boolean;
   mcp_configs: MCPConfig[];
   mcp_strategy?: string;
+  review_sub_questions?: boolean;
 }
 
 export interface Domain {

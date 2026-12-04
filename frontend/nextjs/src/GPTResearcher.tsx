@@ -47,6 +47,7 @@ export const GPTResearcher = ({
     mcp_enabled: false,
     mcp_configs: [],
     mcp_strategy: 'fast',
+    review_sub_questions: false,
   });
   const [question, setQuestion] = useState("");
   const [orderedData, setOrderedData] = useState<Data[]>([]);
