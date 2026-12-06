@@ -30,6 +30,8 @@ class SearchAPIRetriever(BaseRetriever):
                 metadata={
                     "title": page.get("title", ""),
                     "source": page.get("url", ""),
+                    "credibility_score": page.get("credibility_score", 50),
+                    "credibility_label": page.get("credibility_label", "Unknown"),
                 },
             )
             for page in self.pages

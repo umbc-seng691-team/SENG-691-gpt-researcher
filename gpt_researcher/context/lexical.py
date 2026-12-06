@@ -95,13 +95,47 @@ class LexicalContextCompressor:
     def select(self, query: str, max_results: int) -> list[Document]:
         chunks = self._chunks()
         scores = bm25_scores(query, [c.page_content for c in chunks])
-        best = max(scores, default=0.0)
-        if best <= 0:
-            # No keyword overlap at all: fall back to the pages' opening chunks.
+
+        if not scores:
+            return []
+
+        best = max(scores)
+        normalized_scores = [
+            score / best if best > 0 else 0.0
+            for score in scores
+        ]
+
+        # combine BM25 relevance with source credibility
+        combined_scores = []
+
+        for i, chunk in enumerate(chunks):
+            credibility = chunk.metadata.get("credibility_score", 50) / 100
+
+            final_score = (
+                0.80 * normalized_scores[i]
+                + 0.20 * credibility
+            )
+
+            combined_scores.append(final_score)
+
+        # rank chunks using their combined scores
+        best_combined = max(combined_scores, default=0.0)
+
+        if best_combined <= 0:
             return chunks[:max_results]
-        ranked = sorted(range(len(chunks)), key=lambda i: (-scores[i], i))
-        keep = [i for i in ranked if scores[i] >= self.relative_threshold * best][:max_results]
+
+        ranked = sorted(
+            range(len(chunks)),
+            key=lambda i: (-combined_scores[i], i)
+        )
+
+        keep = [
+            i for i in ranked
+            if combined_scores[i] >= self.relative_threshold * best_combined
+        ][:max_results]
+
         return [chunks[i] for i in keep]
+
 
     async def async_get_context(self, query: str, max_results: int = 10, cost_callback=None) -> str:
         return self.prompt_family.pretty_print_docs(self.select(query, max_results), max_results)
