@@ -143,10 +143,6 @@ def test_publication_date():
     assert result["credibility_score"] == 23
 
 
-# -----------------------------------------
-# Credibility classification tests
-# -----------------------------------------
-
 @pytest.mark.parametrize(
     "score, expected_label",
     [
@@ -163,8 +159,6 @@ def test_credibility_labels(score, expected_label):
         "content": "",
     }
 
-    # Test classification through the evaluator's scoring inputs.
-    # The domain, HTTPS, references, and metadata determine the score.
     result = evaluate_source(source)
 
     assert result["credibility_label"] in {

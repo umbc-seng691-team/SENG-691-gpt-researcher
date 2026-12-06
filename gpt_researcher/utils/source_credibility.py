@@ -7,7 +7,7 @@ import re
 
 logger = logging.getLogger(__name__)
 
-# domains considered institutionally or editorially credible - as credited by havard standards
+# domains considered institutionally or editorially credible - as credited by harvard?spelling standards
 TRUSTED_DOMAINS = {
     "reuters.com",
     "apnews.com",
@@ -49,7 +49,7 @@ def evaluate_source(source):
     score = 0
     response = []
 
-    # domain credibility
+    # domain credibility - certain domains can only be created by specfic institutional organizations...
     if any(match_domain(domain, d) for d in TRUSTED_DOMAINS):
         score += 30
         response.append("Established institutional or editorial domain")
@@ -81,7 +81,7 @@ def evaluate_source(source):
     else:
         response.append("Does not use HTTPS")
 
-    #  evidence and references 
+    #  evidence and references for things such as citations, bibliographies, doi...
     reference_patterns = [
         r"\breferences\b",
         r"\bbibliography\b",
@@ -97,7 +97,7 @@ def evaluate_source(source):
         if re.search(pattern, text_content)
     )
 
-    research_score = min(reference_matches * 5, 25)
+    research_score = min(reference_matches * 5, 25) # can't let reference score go above
     score += research_score
 
     if research_score:
@@ -150,7 +150,7 @@ def evaluate_source(source):
 
     score = min(score, 100)
 
-    # credibility classification
+    # credibility classification - scoring standard for how credible source is
     if score >= 80:
         label = "High credibility"
     elif score >= 60:
