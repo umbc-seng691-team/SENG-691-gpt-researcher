@@ -181,7 +181,7 @@ def prioritize_sources(sources):
         source.update(credibility)
 
         source["needs_verification"] = (
-            source["credibility_score"] < 40
+            source["credibility_score"] < 28 
         )
 
         evaluated_sources.append(source)
