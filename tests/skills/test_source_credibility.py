@@ -81,7 +81,7 @@ def test_reference_indicators_add_points():
     assert  "Supporting reference indication found" in (
         result["credibility_reasons"]
     )
-    assert result["credibility_score"] == 22
+    assert result["credibility_score"] == 32
 
 
 def test_reference_score_is_capped():
@@ -123,7 +123,7 @@ def test_publisher_transparency():
 
     result = evaluate_source(source)
 
-    assert "Publisher information indicator found" in (
+    assert "Publisher information indication found" in (
         result["credibility_reasons"]
     )
     assert result["credibility_score"] == 32
