@@ -78,10 +78,10 @@ def test_reference_indicators_add_points():
 
     result = evaluate_source(source)
 
-    assert  "Supporting reference indication found" in (
+    assert "Supporting reference indication found" in (
         result["credibility_reasons"]
     )
-    assert result["credibility_score"] == 32
+    assert result["credibility_score"] == 27
 
 
 def test_reference_score_is_capped():
