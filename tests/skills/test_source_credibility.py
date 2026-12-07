@@ -78,7 +78,7 @@ def test_reference_indicators_add_points():
 
     result = evaluate_source(source)
 
-    assert "Supporting reference indicators found" in (
+    assert  "Supporting reference indication found" in (
         result["credibility_reasons"]
     )
     assert result["credibility_score"] == 22
@@ -96,7 +96,7 @@ def test_reference_score_is_capped():
 
     result = evaluate_source(source)
 
-    assert result["credibility_score"] == 37
+    assert result["credibility_score"] == 42
 
 
 def test_author_transparency():
@@ -110,7 +110,7 @@ def test_author_transparency():
     result = evaluate_source(source)
 
     assert "Author information provided" in result["credibility_reasons"]
-    assert result["credibility_score"] == 28
+    assert result["credibility_score"] == 32
 
 
 def test_publisher_transparency():
@@ -126,7 +126,7 @@ def test_publisher_transparency():
     assert "Publisher information indicator found" in (
         result["credibility_reasons"]
     )
-    assert result["credibility_score"] == 28
+    assert result["credibility_score"] == 32
 
 
 def test_publication_date():
@@ -140,33 +140,67 @@ def test_publication_date():
     result = evaluate_source(source)
 
     assert "Publication date available" in result["credibility_reasons"]
-    assert result["credibility_score"] == 23
+    assert result["credibility_score"] == 27
 
 
 @pytest.mark.parametrize(
-    "score, expected_label",
+    "source, expected_label",
     [
-        (90, "High credibility indicators"),
-        (75, "Decent credibility indicators"),
-        (50, "Limited credibility indicators"),
-        (20, "Low credibility indicators"),
+        (
+            {
+                "url": "http://example.net",
+                "title": "Example",
+                "content": "",
+            },
+            "Low credibility",
+        ),
+        (
+            {
+                "url": "https://example.com",
+                "title": "Example",
+                "content": "",
+                "author": "Jane Smith",
+                "publisher": "Example Publisher",
+            },
+            "Limited credibility",
+        ),
+        (
+            {
+                "url": "https://something.com",
+                "title": "something",
+                "content": (
+                    "References bibliography works cited "
+                    "DOI: 10.1234/something "
+                    "https://doi.org/10.1234/something "
+                    "cited by source:"
+                ),
+                "author": "Amanda Begins",
+                "publisher": "Something Publisher",
+            },
+            "Decent credibility",
+        ),
+        (
+            {
+                "url": "https://www.cdc.gov",
+                "title": "Whatever",
+                "content": (
+                    "References bibliography works cited "
+                    "DOI: 10.1234/example "
+                    "https://doi.org/10.1234/whatever "
+                    "cited by source:"
+                ),
+                "author": "Davis Diola",
+                "publisher": "CDC",
+                "published_date": "2026-01-01",
+            },
+            "High credibility",
+        ),
     ],
 )
-def test_credibility_labels(score, expected_label):
-    source = {
-        "url": "https://example.com",
-        "title": "Example",
-        "content": "",
-    }
-
+def test_credibility_labels(source, expected_label):
     result = evaluate_source(source)
 
-    assert result["credibility_label"] in {
-        "High credibility indicators",
-        "Decent credibility indicators",
-        "Limited credibility indicators",
-        "Low credibility indicators",
-    }
+    assert result["credibility_label"] == expected_label
 
 
 def test_prioritize_sources_sorts_by_score():
