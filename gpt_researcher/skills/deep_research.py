@@ -1,5 +1,6 @@
 from typing import List, Dict, Any, Optional, Set
 import asyncio
+import inspect
 import logging
 import re
 import time
@@ -244,6 +245,8 @@ class ResearchProgress:
 class DeepResearchSkill:
     def __init__(self, researcher):
         self.researcher = researcher
+        self.review_sub_questions = getattr(researcher, "review_sub_questions", False)
+        self.question_review_callback = getattr(researcher, "question_review_callback", None)
         self.breadth = getattr(researcher.cfg, 'deep_research_breadth', 4)
         self.depth = getattr(researcher.cfg, 'deep_research_depth', 2)
         self.concurrency_limit = getattr(researcher.cfg, 'deep_research_concurrency', 2)
@@ -255,6 +258,34 @@ class DeepResearchSkill:
         self.learnings = []
         self.research_sources = []  # Track all research sources
         self.context = []  # Track all context
+
+    async def _review_questions(self, questions, stage: str, parent_query: str):
+        """Optionally pause research and let the caller edit generated questions."""
+        if not self.review_sub_questions or not self.question_review_callback or not questions:
+            return questions
+
+        try:
+            reviewed = self.question_review_callback(questions, stage, parent_query)
+            if inspect.isawaitable(reviewed):
+                reviewed = await reviewed
+        except Exception:
+            logger.exception("Question review failed at stage %s; continuing with generated questions", stage)
+            return questions
+
+        if not isinstance(reviewed, list):
+            return questions
+
+        if questions and isinstance(questions[0], dict):
+            normalized = []
+            for item in reviewed:
+                if isinstance(item, dict):
+                    query_text = str(item.get("query", "")).strip()
+                    goal = str(item.get("researchGoal", "")).strip()
+                    if query_text and goal:
+                        normalized.append({"query": query_text, "researchGoal": goal})
+            return normalized
+
+        return [str(item).strip() for item in reviewed if str(item).strip()]
 
     async def generate_search_queries(self, query: str, num_queries: int = 3) -> List[Dict[str, str]]:
         """Generate SERP queries for research"""
@@ -396,6 +427,12 @@ Return ONLY a JSON object using this exact schema:
         if visited_urls is None:
             visited_urls = set()
 
+        all_learnings = learnings.copy()
+        all_citations = citations.copy()
+        all_visited_urls = visited_urls.copy()
+        all_context = []
+        all_sources = []
+
         progress = ResearchProgress(depth, breadth)
 
         if on_progress:
@@ -404,6 +441,7 @@ Return ONLY a JSON object using this exact schema:
         # Generate search queries
         print(f"🔎 Generating {breadth} search queries...", flush=True)
         serp_queries = await self.generate_search_queries(query, num_queries=breadth)
+        serp_queries = await self._review_questions(serp_queries, "search_queries", query)
         print(f"✅ Generated {len(serp_queries)} queries: {[q['query'] for q in serp_queries]}", flush=True)
         progress.total_queries = len(serp_queries)
         if not serp_queries:
@@ -415,12 +453,6 @@ Return ONLY a JSON object using this exact schema:
                 'context': all_context,
                 'sources': all_sources,
             }
-
-        all_learnings = learnings.copy()
-        all_citations = citations.copy()
-        all_visited_urls = visited_urls.copy()
-        all_context = []
-        all_sources = []
 
         # Process queries with concurrency limit
         semaphore = asyncio.Semaphore(self.concurrency_limit)
@@ -442,6 +474,8 @@ Return ONLY a JSON object using this exact schema:
                         config_path=self.config_path,
                         headers=self.headers,
                         visited_urls=self.visited_urls,
+                        review_sub_questions=self.review_sub_questions,
+                        question_review_callback=self.question_review_callback,
                         # Propagate MCP configuration to nested researchers
                         mcp_configs=self.researcher.mcp_configs,
                         mcp_strategy=self.researcher.mcp_strategy
@@ -537,9 +571,14 @@ Return ONLY a JSON object using this exact schema:
                 progress.current_depth += 1
 
                 # Create next query from research goal and follow-up questions
+                follow_up_questions = await self._review_questions(
+                    result["followUpQuestions"],
+                    "follow_up_questions",
+                    result["researchGoal"],
+                )
                 next_query = f"""
                 Previous research goal: {result['researchGoal']}
-                Follow-up questions: {' '.join(result['followUpQuestions'])}
+                Follow-up questions: {' '.join(follow_up_questions)}
                 """
 
                 # Recursive research
@@ -586,6 +625,11 @@ Return ONLY a JSON object using this exact schema:
         initial_costs = self.researcher.get_costs()
 
         follow_up_questions = await self.generate_research_plan(self.researcher.query)
+        follow_up_questions = await self._review_questions(
+            follow_up_questions,
+            "research_plan",
+            self.researcher.query,
+        )
         answers = ["Automatically proceeding with research"] * len(follow_up_questions)
 
         qa_pairs = [f"Q: {q}\nA: {a}" for q, a in zip(follow_up_questions, answers)]

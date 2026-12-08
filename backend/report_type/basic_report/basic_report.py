@@ -22,6 +22,8 @@ class BasicReport:
         mcp_configs=None,
         mcp_strategy=None,
         max_search_results=None,
+        review_sub_questions=False,
+        question_review_callback=None,
     ):
         self.query = query
         self.query_domains = query_domains
@@ -49,6 +51,8 @@ class BasicReport:
             "config_path": self.config_path,
             "websocket": self.websocket,
             "headers": self.headers,
+            "review_sub_questions": review_sub_questions,
+            "question_review_callback": question_review_callback,
         }
 
         # Add MCP parameters if provided

@@ -1,13 +1,15 @@
 import { useRef, useState, useEffect, useCallback } from 'react';
 import { Data, ChatBoxSettings, QuestionData } from '../types/data';
 import { getHost } from '../helpers/getHost';
+import { SubQuestionReviewRequest } from '../components/SubQuestionsReview';
 
 export const useWebSocket = (
   setOrderedData: React.Dispatch<React.SetStateAction<Data[]>>,
   setAnswer: React.Dispatch<React.SetStateAction<string>>, 
   setLoading: React.Dispatch<React.SetStateAction<boolean>>,
   setShowHumanFeedback: React.Dispatch<React.SetStateAction<boolean>>,
-  setQuestionForHuman: React.Dispatch<React.SetStateAction<boolean | true>>
+  setQuestionForHuman: React.Dispatch<React.SetStateAction<boolean | true>>,
+  setSubQuestionsReview: React.Dispatch<React.SetStateAction<SubQuestionReviewRequest | null>>
 ) => {
   const [socket, setSocket] = useState<WebSocket | null>(null);
   const heartbeatInterval = useRef<number>();
@@ -72,7 +74,7 @@ export const useWebSocket = (
         
         const domainFilters = JSON.parse(localStorage.getItem('domainFilters') || '[]');
         const domains = domainFilters ? domainFilters.map((domain: any) => domain.value) : [];
-        const { report_type, report_source, tone, mcp_enabled, mcp_configs, mcp_strategy } = chatBoxSettings;
+        const { report_type, report_source, tone, mcp_enabled, mcp_configs, mcp_strategy, review_sub_questions } = chatBoxSettings;
         
         // Start a new research
         try {
@@ -85,7 +87,8 @@ export const useWebSocket = (
             query_domains: domains,
             mcp_enabled: mcp_enabled || false,
             mcp_strategy: mcp_strategy || "fast",
-            mcp_configs: mcp_configs || []
+            mcp_configs: mcp_configs || [],
+            review_sub_questions: report_type !== "multi_agents" && Boolean(review_sub_questions)
           };
           
           // Make sure we have a properly formatted command with a space after start
@@ -110,6 +113,8 @@ export const useWebSocket = (
           
           if (data.type === 'error') {
             console.error(`Server error: ${data.output}`);
+          } else if (data.type === 'sub_questions_review') {
+            setSubQuestionsReview(data as SubQuestionReviewRequest);
           } else if (data.type === 'human_feedback' && data.content === 'request') {
             setQuestionForHuman(data.output);
             setShowHumanFeedback(true);
@@ -147,7 +152,7 @@ export const useWebSocket = (
         }
       };
     }
-  }, [socket, setOrderedData, setAnswer, setLoading, setShowHumanFeedback, setQuestionForHuman]);
+  }, [socket, setOrderedData, setAnswer, setLoading, setShowHumanFeedback, setQuestionForHuman, setSubQuestionsReview]);
 
   return { socket, setSocket, initializeWebSocket };
 };

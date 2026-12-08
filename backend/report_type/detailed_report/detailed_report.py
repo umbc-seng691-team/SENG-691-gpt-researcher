@@ -25,6 +25,8 @@ class DetailedReport:
         mcp_configs=None,
         mcp_strategy=None,
         max_search_results=None,
+        review_sub_questions=False,
+        question_review_callback=None,
     ):
         self.query = query
         self.report_type = report_type
@@ -56,6 +58,8 @@ class DetailedReport:
             "websocket": self.websocket,
             "headers": self.headers,
             "complement_source_urls": self.complement_source_urls,
+            "review_sub_questions": review_sub_questions,
+            "question_review_callback": question_review_callback,
         }
 
         # Add MCP parameters if provided
@@ -154,7 +158,9 @@ class DetailedReport:
             source_urls=self.source_urls,
             # Propagate MCP configuration so follow-up researchers can use MCP
             mcp_configs=self.gpt_researcher.mcp_configs,
-            mcp_strategy=self.gpt_researcher.mcp_strategy
+            mcp_strategy=self.gpt_researcher.mcp_strategy,
+            review_sub_questions=self.gpt_researcher.review_sub_questions,
+            question_review_callback=self.gpt_researcher.question_review_callback,
         )
 
         # Propagate max_search_results override to subtopic researcher

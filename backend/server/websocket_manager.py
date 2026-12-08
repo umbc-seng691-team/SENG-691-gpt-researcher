@@ -5,6 +5,7 @@ import json
 import logging
 import os
 import traceback
+from uuid import uuid4
 from typing import Dict, List
 
 from fastapi import WebSocket
@@ -26,6 +27,7 @@ class WebSocketManager:
         self.active_connections: List[WebSocket] = []
         self.sender_tasks: Dict[WebSocket, asyncio.Task] = {}
         self.message_queues: Dict[WebSocket, asyncio.Queue] = {}
+        self.question_review_queues: Dict[WebSocket, asyncio.Queue] = {}
 
     async def start_sender(self, websocket: WebSocket):
         """Start the sender task."""
@@ -98,7 +100,7 @@ class WebSocketManager:
             except Exception:
                 pass  # If this fails too, there's nothing more we can do
 
-    async def start_streaming(self, task, report_type, report_source, source_urls, document_urls, tone, websocket, headers=None, query_domains=[], mcp_enabled=False, mcp_strategy="fast", mcp_configs=[], max_search_results=None):
+    async def start_streaming(self, task, report_type, report_source, source_urls, document_urls, tone, websocket, headers=None, query_domains=[], mcp_enabled=False, mcp_strategy="fast", mcp_configs=[], max_search_results=None, review_sub_questions=False, question_review_queue=None):
         """Start streaming the output."""
         tone = Tone[tone]
         # add customized JSON config file path here
@@ -109,11 +111,13 @@ class WebSocketManager:
             task, report_type, report_source, source_urls, document_urls, tone, websocket, 
             headers=headers, query_domains=query_domains, config_path=config_path,
             mcp_enabled=mcp_enabled, mcp_strategy=mcp_strategy, mcp_configs=mcp_configs,
-            max_search_results=max_search_results
+            max_search_results=max_search_results,
+            review_sub_questions=review_sub_questions,
+            question_review_queue=question_review_queue,
         )
         return report
 
-async def run_agent(task, report_type, report_source, source_urls, document_urls, tone: Tone, websocket, stream_output=stream_output, headers=None, query_domains=[], config_path="", return_researcher=False, mcp_enabled=False, mcp_strategy="fast", mcp_configs=[], max_search_results=None):
+async def run_agent(task, report_type, report_source, source_urls, document_urls, tone: Tone, websocket, stream_output=stream_output, headers=None, query_domains=[], config_path="", return_researcher=False, mcp_enabled=False, mcp_strategy="fast", mcp_configs=[], max_search_results=None, review_sub_questions=False, question_review_queue=None):
     """Run the agent."""    
     # Create logs handler for this research task
     logs_handler = CustomLogsHandler(websocket, task)
@@ -129,6 +133,32 @@ async def run_agent(task, report_type, report_source, source_urls, document_urls
             "content": "mcp_init",
             "output": f"🔧 MCP enabled with strategy '{mcp_strategy}' and {len(mcp_configs)} server(s)"
         })
+
+    question_review_lock = asyncio.Lock()
+
+    async def review_questions(questions, stage, parent_query):
+        async with question_review_lock:
+            request_id = str(uuid4())
+            logger.info("Pausing for sub-question review: stage=%s, count=%s", stage, len(questions))
+            await websocket.send_json({
+                "type": "sub_questions_review",
+                "request_id": request_id,
+                "stage": stage,
+                "parent_query": parent_query,
+                "questions": questions,
+            })
+
+            while True:
+                response = await question_review_queue.get()
+                if response.get("request_id") == request_id:
+                    logger.info("Resuming after sub-question review: stage=%s, count=%s", stage, len(response.get("questions", questions)))
+                    return response.get("questions", questions)
+
+    review_callback = (
+        review_questions
+        if review_sub_questions and question_review_queue is not None
+        else None
+    )
 
     # Initialize researcher based on report type
     if report_type == "multi_agents":
@@ -156,6 +186,8 @@ async def run_agent(task, report_type, report_source, source_urls, document_urls
             mcp_configs=mcp_configs if mcp_enabled else None,
             mcp_strategy=mcp_strategy if mcp_enabled else None,
             max_search_results=max_search_results,
+            review_sub_questions=review_sub_questions,
+            question_review_callback=review_callback,
         )
         report = await researcher.run()
         
@@ -174,6 +206,8 @@ async def run_agent(task, report_type, report_source, source_urls, document_urls
             mcp_configs=mcp_configs if mcp_enabled else None,
             mcp_strategy=mcp_strategy if mcp_enabled else None,
             max_search_results=max_search_results,
+            review_sub_questions=review_sub_questions,
+            question_review_callback=review_callback,
         )
         report = await researcher.run()
 

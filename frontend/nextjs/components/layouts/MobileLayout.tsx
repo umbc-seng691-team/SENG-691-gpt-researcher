@@ -239,6 +239,29 @@ export default function MobileLayout({
                   <option value="detailed_report">Detailed - In depth and longer (~5 min)</option>
                 </select>
               </div>
+
+              <div className="settings">
+                <div className="settings mcp-header">
+                  <label className="agent_question">
+                    <input
+                      type="checkbox"
+                      className="settings mcp-toggle"
+                      checked={chatBoxSettings.report_type !== "multi_agents" && Boolean(chatBoxSettings.review_sub_questions)}
+                      disabled={chatBoxSettings.report_type === "multi_agents"}
+                      onChange={(e) => setChatBoxSettings({
+                        ...chatBoxSettings,
+                        review_sub_questions: e.target.checked,
+                      })}
+                    />
+                    Pause to review generated sub-questions
+                  </label>
+                </div>
+                <small className="block text-xs text-gray-400">
+                  {chatBoxSettings.report_type === "multi_agents"
+                    ? "Question review is unavailable for multi-agent reports."
+                    : "Research pauses while you review or edit generated questions."}
+                </small>
+              </div>
               
               <div>
                 <label className="block text-xs text-gray-400 mb-1">Research Source</label>
@@ -398,4 +421,4 @@ export default function MobileLayout({
       `}</style>
     </main>
   );
-} 
+}

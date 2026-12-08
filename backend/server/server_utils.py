@@ -145,7 +145,14 @@ async def handle_start_command(websocket, data: str, manager):
         mcp_strategy,
         mcp_configs,
         max_search_results,
+        review_sub_questions,
     ) = extract_command_data(json_data)
+
+    logger.info(
+        "Question review request flag: present=%s, value=%s",
+        "review_sub_questions" in json_data,
+        review_sub_questions,
+    )
 
     if not task or not report_type:
         print("Error: Missing task or report_type")
@@ -177,6 +184,8 @@ async def handle_start_command(websocket, data: str, manager):
         mcp_strategy,
         mcp_configs,
         max_search_results,
+        review_sub_questions=review_sub_questions,
+        question_review_queue=manager.question_review_queues.get(websocket),
     )
     report = str(report)
     file_paths = await generate_report_files(report, sanitized_filename)
@@ -333,6 +342,7 @@ async def execute_multi_agents(manager) -> Any:
 
 async def handle_websocket_communication(websocket, manager):
     running_task: asyncio.Task | None = None
+    manager.question_review_queues[websocket] = asyncio.Queue()
 
     def run_long_running_task(awaitable: Awaitable) -> asyncio.Task:
         async def safe_run():
@@ -361,6 +371,9 @@ async def handle_websocket_communication(websocket, manager):
                 
                 if data == "ping":
                     await websocket.send_text("pong")
+                elif data.strip().startswith("sub_questions_response "):
+                    response = json.loads(data.strip().split(" ", 1)[1])
+                    await manager.question_review_queues[websocket].put(response)
                 elif running_task and not running_task.done():
                     # discard any new request if a task is already running
                     logger.warning(
@@ -401,6 +414,7 @@ async def handle_websocket_communication(websocket, manager):
     finally:
         if running_task and not running_task.done():
             running_task.cancel()
+        manager.question_review_queues.pop(websocket, None)
 
 def extract_command_data(json_data: Dict) -> tuple:
     return (
@@ -416,4 +430,5 @@ def extract_command_data(json_data: Dict) -> tuple:
         json_data.get("mcp_strategy", "fast"),
         json_data.get("mcp_configs", []),
         json_data.get("max_search_results"),
+        bool(json_data.get("review_sub_questions", False)),
     )

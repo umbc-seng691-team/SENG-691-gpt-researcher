@@ -6,6 +6,7 @@ and context gathering.
 """
 
 import asyncio
+import inspect
 import logging
 import os
 import random
@@ -49,6 +50,24 @@ class ResearchConductor:
         # Track MCP query count for balanced mode
         self._mcp_query_count = 0
         self._deep_research_queries = set()
+
+    async def _review_sub_questions(self, questions, stage, parent_query):
+        """Optionally let a user edit generated sub-questions before use."""
+        callback = getattr(self.researcher, "question_review_callback", None)
+        if not getattr(self.researcher, "review_sub_questions", False) or not callback or not questions:
+            return questions
+
+        try:
+            reviewed = callback(questions, stage, parent_query)
+            if inspect.isawaitable(reviewed):
+                reviewed = await reviewed
+        except Exception:
+            self.logger.exception("Question review failed at stage %s; using generated questions", stage)
+            return questions
+
+        if not isinstance(reviewed, list):
+            return questions
+        return [str(question).strip() for question in reviewed if str(question).strip()]
 
     async def plan_research(self, query, query_domains=None):
         """Gets the sub-queries from the query
@@ -94,6 +113,7 @@ class ResearchConductor:
             retriever_names=retriever_names,  # Pass retriever names for MCP optimization
             **self.researcher.kwargs
         )
+        outline = await self._review_sub_questions(outline, "research_sub_questions", query)
         ranked_outline = await rank_sub_questions(
             original_query=query,
             questions=outline,
@@ -149,6 +169,7 @@ class ResearchConductor:
                 focused.append(normalized)
             if len(focused) >= extra_queries:
                 break
+        focused = await self._review_sub_questions(focused, "expanded_search_queries", query)
         self.logger.info("Deeper follow-up searches for '%s': %s", query, focused)
         return focused
 

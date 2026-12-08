@@ -14,6 +14,7 @@ import Footer from "../components/Footer";
 import InputArea from "../components/ResearchBlocks/elements/InputArea";
 import HumanFeedback from "../components/HumanFeedback";
 import LoadingDots from "../components/LoadingDots";
+import SubQuestionsReview, { type SubQuestionReviewRequest } from "../components/SubQuestionsReview";
 
 export interface GPTResearcherProps {
   apiUrl?: string;
@@ -47,11 +48,13 @@ export const GPTResearcher = ({
     mcp_enabled: false,
     mcp_configs: [],
     mcp_strategy: 'fast',
+    review_sub_questions: false,
   });
   const [question, setQuestion] = useState("");
   const [orderedData, setOrderedData] = useState<Data[]>([]);
   const [showHumanFeedback, setShowHumanFeedback] = useState(false);
   const [questionForHuman, setQuestionForHuman] = useState<true | false>(false);
+  const [subQuestionsReview, setSubQuestionsReview] = useState<SubQuestionReviewRequest | null>(null);
   const [allLogs, setAllLogs] = useState<any[]>([]);
   const chatContainerRef = useRef<HTMLDivElement>(null);
   const [isStopped, setIsStopped] = useState(false);
@@ -78,7 +81,8 @@ export const GPTResearcher = ({
     setAnswer,
     setLoading,
     setShowHumanFeedback,
-    setQuestionForHuman
+    setQuestionForHuman,
+    setSubQuestionsReview
   );
 
   const handleFeedbackSubmit = (feedback: string | null) => {
@@ -86,6 +90,16 @@ export const GPTResearcher = ({
       socket.send(JSON.stringify({ type: 'human_feedback', content: feedback }));
     }
     setShowHumanFeedback(false);
+  };
+
+  const handleSubQuestionsSubmit = (questions: SubQuestionReviewRequest["questions"]) => {
+    if (socket?.readyState !== WebSocket.OPEN || !subQuestionsReview) return;
+
+    socket.send(`sub_questions_response ${JSON.stringify({
+      request_id: subQuestionsReview.request_id,
+      questions,
+    })}`);
+    setSubQuestionsReview(null);
   };
 
   const handleChat = async (message: string) => {
@@ -289,6 +303,9 @@ export const GPTResearcher = ({
 
   return (
     <>
+      {subQuestionsReview && (
+        <SubQuestionsReview request={subQuestionsReview} onSubmit={handleSubQuestionsSubmit} />
+      )}
       <Header 
         loading={loading}
         isStopped={isStopped}

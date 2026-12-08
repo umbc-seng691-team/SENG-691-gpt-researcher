@@ -11,7 +11,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700&display=swap" rel="stylesheet">
     <link href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-    <link rel="stylesheet" href="/site/styles.css" />
+    <link rel="stylesheet" href="/site/styles.css?v=question-review-1" />
     <style>
         .avatar {
             width: 80px;
@@ -173,6 +173,15 @@
                     <option value="resource_report">Resource Report</option>
                     <option value="deep">Deep Research</option>
                 </select>
+            </div>
+            <div class="form-group mcp-section question-review-section">
+                <div class="mcp-header">
+                    <label for="reviewSubQuestions" class="form-label">
+                        <input type="checkbox" id="reviewSubQuestions" name="review_sub_questions" class="mcp-toggle">
+                        Enable question review before research continues
+                    </label>
+                </div>
+                <small class="text-muted">Off by default. Turn this on before clicking Begin Research to pause at generated sub-questions and edit, add, or remove them.</small>
             </div>
             <div class="form-group">
                 <label for="tone" class="agent-question">In which tone would you like the report to be
@@ -412,7 +421,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.2.6/purify.min.js"
             integrity="sha512-YlctBG9PGZIhh9keoqI3eZkQM9T8QUbiBi7qNYAO/TUEo8jqWX5pLp5+x1cKRQDRzJ/lyGyJ9WUVNIRduxIIFw=="
             crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-    <script src="/site/scripts.js"></script>
+    <script src="/site/scripts.js?v=question-review-1"></script>
     <script>
         // Auto-resize textarea as content grows
         const taskTextarea = document.getElementById('task');
