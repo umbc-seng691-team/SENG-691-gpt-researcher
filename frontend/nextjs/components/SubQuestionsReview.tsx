@@ -46,7 +46,11 @@ export default function SubQuestionsReview({ request, onSubmit }: SubQuestionsRe
   };
 
   const removeQuestion = (index: number) => {
-    setQuestions((current) => current.filter((_, itemIndex) => itemIndex !== index));
+    setQuestions((current) => {
+      const updated = current.slice();
+      updated.splice(index, 1);
+      return updated;
+    });
   };
 
   const title = stageLabels[request.stage] || "Review generated questions";

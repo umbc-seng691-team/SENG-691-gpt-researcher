@@ -344,7 +344,7 @@ export default function Home() {
 
     // For mobile, use a simplified approach without websockets
     if (isMobile) {
-      if (chatBoxSettings.review_sub_questions) {
+      if (chatBoxSettings.report_type !== "multi_agents" && chatBoxSettings.review_sub_questions) {
         initializeWebSocket(newQuestion, chatBoxSettings);
         return;
       }
@@ -475,7 +475,7 @@ export default function Home() {
     setOrderedData([{ type: 'question', content: newQuestion } as QuestionData]);
 
     // Use the interactive research stream when mobile users request question review.
-    if (chatBoxSettings.review_sub_questions) {
+    if (chatBoxSettings.report_type !== "multi_agents" && chatBoxSettings.review_sub_questions) {
       initializeWebSocket(newQuestion, chatBoxSettings);
       return;
     }

@@ -29,6 +29,7 @@ export default function ResearchForm({
 
   // Destructure necessary fields from chatBoxSettings
   let { report_type, report_source, tone, layoutType } = chatBoxSettings;
+  const canReviewSubQuestions = report_type !== "multi_agents";
 
   const [domains, setDomains] = useState<Domain[]>(() => {
     if (typeof window !== 'undefined') {
@@ -153,7 +154,8 @@ export default function ResearchForm({
             <input
               type="checkbox"
               className="settings review-questions"
-              checked={chatBoxSettings.review_sub_questions || false}
+              checked={canReviewSubQuestions && Boolean(chatBoxSettings.review_sub_questions)}
+              disabled={!canReviewSubQuestions}
               onChange={(event) => setChatBoxSettings((settings) => ({
                 ...settings,
                 review_sub_questions: event.target.checked,
@@ -163,7 +165,9 @@ export default function ResearchForm({
           </label>
         </div>
         <small className="text-muted" style={{ color: 'rgba(255, 255, 255, 0.6)', fontSize: '0.85rem', display: 'block' }}>
-          Research will pause so you can edit or approve generated questions.
+          {canReviewSubQuestions
+            ? "Research will pause so you can edit or approve generated questions."
+            : "Question review is unavailable for multi-agent reports."}
         </small>
       </div>
 

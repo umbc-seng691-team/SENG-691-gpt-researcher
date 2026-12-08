@@ -88,7 +88,7 @@ export const useWebSocket = (
             mcp_enabled: mcp_enabled || false,
             mcp_strategy: mcp_strategy || "fast",
             mcp_configs: mcp_configs || [],
-            review_sub_questions: Boolean(review_sub_questions)
+            review_sub_questions: report_type !== "multi_agents" && Boolean(review_sub_questions)
           };
           
           // Make sure we have a properly formatted command with a space after start

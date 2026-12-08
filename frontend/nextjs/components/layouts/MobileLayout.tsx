@@ -246,7 +246,8 @@ export default function MobileLayout({
                     <input
                       type="checkbox"
                       className="settings mcp-toggle"
-                      checked={chatBoxSettings.review_sub_questions || false}
+                      checked={chatBoxSettings.report_type !== "multi_agents" && Boolean(chatBoxSettings.review_sub_questions)}
+                      disabled={chatBoxSettings.report_type === "multi_agents"}
                       onChange={(e) => setChatBoxSettings({
                         ...chatBoxSettings,
                         review_sub_questions: e.target.checked,
@@ -256,7 +257,9 @@ export default function MobileLayout({
                   </label>
                 </div>
                 <small className="block text-xs text-gray-400">
-                  Research pauses while you review or edit generated questions.
+                  {chatBoxSettings.report_type === "multi_agents"
+                    ? "Question review is unavailable for multi-agent reports."
+                    : "Research pauses while you review or edit generated questions."}
                 </small>
               </div>
               
@@ -418,4 +421,4 @@ export default function MobileLayout({
       `}</style>
     </main>
   );
-} 
+}
