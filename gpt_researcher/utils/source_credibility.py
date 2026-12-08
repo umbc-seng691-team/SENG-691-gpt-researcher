@@ -38,10 +38,14 @@ def fetch_domain(url):
         return ""
 
 
+def _source_text(value):
+    return value if isinstance(value, str) else ""
+
+
 def evaluate_source(source):
-    url = source.get("url", "")
-    title = source.get("title", "")
-    content = source.get("content", "") or source.get("raw_content", "")
+    url = _source_text(source.get("url"))
+    title = _source_text(source.get("title"))
+    content = _source_text(source.get("content")) or _source_text(source.get("raw_content"))
 
     domain = fetch_domain(url)
     text_content = (title + " " + content).lower()

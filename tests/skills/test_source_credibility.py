@@ -22,6 +22,21 @@ def test_fetch_domain():
     assert fetch_domain("") == ""
 
 
+@pytest.mark.parametrize("field", ["url", "title", "content", "raw_content"])
+@pytest.mark.parametrize("value", [None, 123])
+def test_score_treats_non_text_fields_as_missing(field, value):
+    source = {"url": "https://example.org", "title": "Research Article"}
+    source.pop(field, None)
+
+    assert evaluate_source({**source, field: value}) == evaluate_source(source)
+
+
+def test_score_uses_raw_content_when_content_is_null():
+    result = evaluate_source({"content": None, "raw_content": "References are provided."})
+
+    assert "Supporting reference indication found" in result["credibility_reasons"]
+
+
 def test_trusted_domain_score():
     source = {
         "url": "https://www.reuters.com/article",
