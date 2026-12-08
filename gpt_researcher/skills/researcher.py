@@ -297,6 +297,11 @@ class ResearchConductor:
             return "\n".join(str(item).strip() for item in context if item).strip()
         return str(context).strip() if context else ""
 
+    async def _run_hybrid_sources(self, search_local, search_web):
+        """Run the two hybrid retrieval branches concurrently."""
+        self.logger.info("Starting local and web research in parallel")
+        return await asyncio.gather(search_local(), search_web(), return_exceptions=True)
+
     async def _get_context_by_hybrid_search(self, query, query_domains=None):
         """Search local documents and the web at the same time."""
         query_domains = query_domains or []
@@ -330,11 +335,8 @@ class ResearchConductor:
                 query_domains,
             )
 
-        self.logger.info("Starting local and web research in parallel")
-        local_result, web_result = await asyncio.gather(
-            search_local_documents(),
-            search_web(),
-            return_exceptions=True,
+        local_result, web_result = await self._run_hybrid_sources(
+            search_local_documents, search_web
         )
 
         for source_name, result in (
