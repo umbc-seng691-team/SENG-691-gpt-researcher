@@ -17,6 +17,7 @@ from ..actions.utils import stream_output
 from ..document import DocumentLoader, LangChainDocumentLoader, OnlineDocumentLoader
 from ..utils.enum import ReportSource, ReportType
 from ..utils.logging_config import get_json_handler
+from ..utils.source_credibility import prioritize_sources
 
 
 class ResearchConductor:
@@ -763,6 +764,7 @@ class ResearchConductor:
 
             # Get similar content based on scraped data
             if scraped_data:
+                scraped_data = prioritize_sources(scraped_data)
                 web_context = await self.researcher.context_manager.get_similar_content_by_query(sub_query, scraped_data)
                 self.logger.info(f"Web content found for sub-query: {len(str(web_context)) if web_context else 0} chars")
 

@@ -32,6 +32,7 @@ from .skills.writer import ReportGenerator
 from .utils.enum import ReportSource, ReportType, Tone
 from .utils.llm import create_chat_completion
 from .vector_store import VectorStoreWrapper
+from gpt_researcher.utils.source_credibility import evaluate_source
 
 
 class GPTResearcher:
@@ -378,6 +379,9 @@ class GPTResearcher:
         })
         self._current_step = "research"
         self.context = await self.research_conductor.conduct_research()
+
+        for source in self.research_sources:
+            source.update(evaluate_source(source))
 
         await self._log_event("research", step="research_completed", details={
             "context_length": len(self.context)
